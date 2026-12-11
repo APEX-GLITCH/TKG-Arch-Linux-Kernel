@@ -60,20 +60,29 @@ jobs:
               printf "%s\n" \
                 "_version=\"${KERNEL_SERIES}-latest\"" \
                 "_cpusched=\"pds\"" \
-                "_compiler=\"gcc\"" \
-                "_processor_opt=\"x86-64\"" \
-                "_misc_adds=\"true\"" \
-                "_numadisable=\"false\"" \
                 "_timer_freq=\"1000\"" \
-                "_tickless=\"2\"" \
+                "_tickless=\"0\"" \
+                "_rr_interval=\"default\"" \
+                "_sched_yield_type=\"0\"" \
+                "_smt_nice=\"true\"" \
+                "_processor_opt=\"x86-64\"" \
+                "_default_cpu_gov=\"performance\"" \
+                "_custom_commandline=\"\"" \
+                "_numadisable=\"false\"" \
+                "_compiler=\"gcc\"" \
+                "_lto_mode=\"no\"" \
+                "_compileroptlevel=\"2\"" \
+                "_preempt_rt=\"0\"" \
+                "_preempt_rt_force=\"0\"" \
+                "_misc_adds=\"true\"" \
                 "_acs_override=\"false\"" \
-                "_mglru=\"false\"" \
-                "_fsync_backport=\"false\"" \
-                "_fsync_legacy=\"false\"" \
-                "_fsync_futex2=\"false\"" \
-                "_ntsync=\"false\"" \
-                "_menunconfig=\"0\"" \
+                "_kernel_on_diet=\"false\"" \
+                "_modprobeddb=\"false\"" \
+                "_menunconfig=\"false\"" \
                 "_diffconfig=\"false\"" \
+                "_mglru=\"true\"" \
+                "_vanilla=\"false\"" \
+                "_offline=\"false\"" \
                 > /home/builder/.config/frogminer/linux-tkg.cfg
               chown -R builder:builder /build/linux-tkg /home/builder/.config /workspace/dist
 
