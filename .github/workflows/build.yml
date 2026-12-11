@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       kernel_series:
-        description: 'Kernel series with an upstream TKG Project C (PDS) patchset'
+        description: 'Supported Linux TKG kernel series to build'
         required: true
         type: choice
         options:
@@ -53,18 +53,23 @@ jobs:
 
               case "$KERNEL_SERIES" in
                 7.3|6.18|6.12|6.6|6.1|5.15|5.10) ;;
-                *) echo "Unsupported Project C kernel series: $KERNEL_SERIES" >&2; exit 1 ;;
+                *) echo "Unsupported kernel series: $KERNEL_SERIES" >&2; exit 1 ;;
               esac
+
+              major="${KERNEL_SERIES%%.*}"
+              minor="${KERNEL_SERIES#*.}"
+              if (( major > 6 || (major == 6 && minor >= 6) )); then
+                scheduler=eevdf
+              else
+                scheduler=cfs
+              fi
 
               mkdir -p /home/builder/.config/frogminer /workspace/dist
               printf "%s\n" \
                 "_version=\"${KERNEL_SERIES}-latest\"" \
-                "_cpusched=\"pds\"" \
+                "_cpusched=\"$scheduler\"" \
                 "_timer_freq=\"1000\"" \
                 "_tickless=\"0\"" \
-                "_rr_interval=\"default\"" \
-                "_sched_yield_type=\"0\"" \
-                "_smt_nice=\"true\"" \
                 "_processor_opt=\"x86-64\"" \
                 "_default_cpu_gov=\"performance\"" \
                 "_custom_commandline=\"\"" \
@@ -96,7 +101,7 @@ jobs:
       - name: Upload packages
         uses: actions/upload-artifact@v4
         with:
-          name: linux-tkg-pds-arch-packages
+          name: linux-tkg-arch-packages
           path: dist/*.pkg.tar.zst
           if-no-files-found: error
           retention-days: 7
