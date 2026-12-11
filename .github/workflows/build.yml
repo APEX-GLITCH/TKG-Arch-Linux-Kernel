@@ -1,0 +1,96 @@
+name: Build Linux TKG for Arch
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_series:
+        description: 'Optional kernel series, for example 6.12 (blank uses latest supported stable series)'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Free space for kernel build
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/dotnet /usr/local/share/powershell
+          df -h /
+          available_kib=$(df -Pk "$RUNNER_TEMP" | awk 'NR == 2 { print $4 }')
+          if [ "$available_kib" -lt 29360128 ]; then
+            echo '::error::At least 28 GiB of free disk space is required for a full kernel build.'
+            exit 1
+          fi
+
+      - name: Build Arch packages
+        env:
+          KERNEL_SERIES: ${{ inputs.kernel_series }}
+        run: |
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE:/workspace" \
+            --env KERNEL_SERIES \
+            archlinux:base-devel \
+            bash -euo pipefail -c '
+              pacman -Syu --noconfirm --needed base-devel git curl shadow bc cpio gettext libelf openssl pahole perl python rust rust-bindgen rust-src xxhash xz zstd
+              useradd --create-home --shell /bin/bash builder
+              git clone --depth 1 https://github.com/Frogging-Family/linux-tkg.git /build/linux-tkg
+
+              kernel_series="$KERNEL_SERIES"
+              if [ -z "$kernel_series" ]; then
+                kernel_series="$(awk -F '\''"'\'' '\''/^_current_kernels=/ { print $2; exit }'\'' /build/linux-tkg/linux-tkg-config/prepare)"
+              fi
+              if ! [[ "$kernel_series" =~ ^[0-9]+\.[0-9]+$ ]]; then
+                echo "Invalid kernel series: $kernel_series" >&2
+                exit 1
+              fi
+
+              major="${kernel_series%%.*}"
+              minor="${kernel_series#*.}"
+              if (( major > 6 || (major == 6 && minor >= 6) )); then
+                scheduler=eevdf
+              else
+                scheduler=cfs
+              fi
+
+              mkdir -p /home/builder/.config/frogminer /workspace/dist
+              cat > /home/builder/.config/frogminer/linux-tkg.cfg <<EOF
+              _version="${kernel_series}-latest"
+              _cpusched="$scheduler"
+              _compiler="gcc"
+              _processor_opt="x86-64"
+              _misc_adds="true"
+              _numadisable="false"
+              _timer_freq="1000"
+              _tickless="2"
+              _acs_override="false"
+              _mglru="false"
+              _fsync_backport="false"
+              _fsync_legacy="false"
+              _fsync_futex2="false"
+              _ntsync="false"
+              _menunconfig="0"
+              _diffconfig="false"
+              EOF
+              chown -R builder:builder /build/linux-tkg /home/builder/.config /workspace/dist
+
+              runuser -u builder -- env HOME=/home/builder bash -euo pipefail -c '\''cd /build/linux-tkg && makepkg --nodeps --noconfirm'\''
+              find /build/linux-tkg -maxdepth 1 -type f -name '\''*.pkg.tar.zst'\'' -exec cp {} /workspace/dist/ \\
+              test -n "$(find /workspace/dist -maxdepth 1 -type f -name '\''*.pkg.tar.zst'\'' -print -quit)"
+              ls -lh /workspace/dist
+            '
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-tkg-arch-packages
+          path: dist/*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 7
