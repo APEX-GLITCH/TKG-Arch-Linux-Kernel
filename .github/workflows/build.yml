@@ -4,10 +4,18 @@ on:
   workflow_dispatch:
     inputs:
       kernel_series:
-        description: 'Optional kernel series, for example 6.12 (blank uses latest supported stable series)'
-        required: false
-        type: string
-        default: ''
+        description: 'Kernel series with an upstream TKG Project C (PDS) patchset'
+        required: true
+        type: choice
+        options:
+          - '7.3'
+          - '6.18'
+          - '6.12'
+          - '6.6'
+          - '6.1'
+          - '5.15'
+          - '5.10'
+        default: '7.3'
 
 permissions:
   contents: read
@@ -43,27 +51,15 @@ jobs:
               useradd --create-home --shell /bin/bash builder
               git clone --depth 1 https://github.com/Frogging-Family/linux-tkg.git /build/linux-tkg
 
-              kernel_series="$KERNEL_SERIES"
-              if [ -z "$kernel_series" ]; then
-                kernel_series="$(grep -m1 _current_kernels /build/linux-tkg/linux-tkg-config/prepare | cut -d '\''"'\'' -f 2)"
-              fi
-              if ! [[ "$kernel_series" =~ ^[0-9]+\.[0-9]+$ ]]; then
-                echo "Invalid kernel series: $kernel_series" >&2
-                exit 1
-              fi
-
-              major="${kernel_series%%.*}"
-              minor="${kernel_series#*.}"
-              if (( major > 6 || (major == 6 && minor >= 6) )); then
-                scheduler=eevdf
-              else
-                scheduler=cfs
-              fi
+              case "$KERNEL_SERIES" in
+                7.3|6.18|6.12|6.6|6.1|5.15|5.10) ;;
+                *) echo "Unsupported Project C kernel series: $KERNEL_SERIES" >&2; exit 1 ;;
+              esac
 
               mkdir -p /home/builder/.config/frogminer /workspace/dist
               printf "%s\n" \
-                "_version=\"${kernel_series}-latest\"" \
-                "_cpusched=\"$scheduler\"" \
+                "_version=\"${KERNEL_SERIES}-latest\"" \
+                "_cpusched=\"pds\"" \
                 "_compiler=\"gcc\"" \
                 "_processor_opt=\"x86-64\"" \
                 "_misc_adds=\"true\"" \
@@ -91,7 +87,7 @@ jobs:
       - name: Upload packages
         uses: actions/upload-artifact@v4
         with:
-          name: linux-tkg-arch-packages
+          name: linux-tkg-pds-arch-packages
           path: dist/*.pkg.tar.zst
           if-no-files-found: error
           retention-days: 7
