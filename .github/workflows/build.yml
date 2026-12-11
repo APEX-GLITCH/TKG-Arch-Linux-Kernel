@@ -86,7 +86,7 @@ jobs:
                 > /home/builder/.config/frogminer/linux-tkg.cfg
               chown -R builder:builder /build/linux-tkg /home/builder/.config /workspace/dist
 
-              if ! runuser -u builder -- env HOME=/home/builder bash -euo pipefail -c "cd /build/linux-tkg && makepkg --nodeps --noconfirm"; then
+              runuser -u builder -- env HOME=/home/builder bash -euo pipefail -c "cd /build/linux-tkg && makepkg --nodeps --noconfirm" || {
                 status=$?
                 for logfile in /build/linux-tkg/logs/*.txt; do
                   if [ -f "$logfile" ]; then
@@ -95,7 +95,7 @@ jobs:
                   fi
                 done
                 exit "$status"
-              fi
+              }
 
               find /build/linux-tkg -maxdepth 1 -type f -name "*.pkg.tar.zst" -exec cp -t /workspace/dist/ {} +
               packages="$(find /workspace/dist -maxdepth 1 -type f -name "*.pkg.tar.zst" -print -quit)"
