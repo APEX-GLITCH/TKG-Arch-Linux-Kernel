@@ -81,7 +81,7 @@ jobs:
                 "_compileroptlevel=\"2\"" \
                 "_preempt_rt=\"0\"" \
                 "_preempt_rt_force=\"0\"" \
-                "_misc_adds=\"false\"" \
+                "_misc_adds=\"true\"" \
                 "_acs_override=\"false\"" \
                 "_kernel_on_diet=\"false\"" \
                 "_modprobeddb=\"false\"" \
